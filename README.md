@@ -4,10 +4,10 @@
 upscale, transcribe and more, from one command or from Finder's right-click menu. Nothing is uploaded, and nothing
 is ever overwritten.
 
-![A noisy recording cleaned up, a small photo upscaled, a scan made searchable, and captions burned into a video](docs/fabrica-demo.gif)
+![A noisy recording cleaned up, a small photo of the Moon upscaled, a scan made searchable, and captions burned into a video](docs/fabrica-demo-v2.gif)
 
-*Real results: `fabrica voice`, `upscale`, `ocr` and `subtitles --burn`. Alligator photo: NASA/Ben Smegelsky, public
-domain.*
+*Real results: `fabrica voice`, `upscale`, `ocr` and `subtitles --burn`. Moon photo: NASA, Apollo 15 (AS15-82-11082),
+public domain.*
 
 ## Why
 
@@ -63,7 +63,7 @@ fabrica voice interview.m4a             interview-clear.m4a: background noise an
 fabrica finder install
 ```
 
-![Right-click a photo, Quick Actions, Upscale…, choose the size, and the bigger photo appears next to it](docs/fabrica-finder.gif)
+![Right-click a photo, Quick Actions, Upscale…, choose the size, and the bigger photo appears next to it](docs/fabrica-finder-v2.gif)
 
 Adds **Convert…**, **Compress…**, **Remove Hidden Data**, **Upscale…**, **Make Searchable**, **Transcribe**,
 **Add Subtitles…** and **Clean Up Voice** to Finder's right-click menu, under Quick Actions. Each shows only
