@@ -30,8 +30,18 @@ never leaves it, there's no limit, and it works offline.
 
 ## Install
 
-Python 3.11 or newer, on macOS or Linux. (On Linux, the background-removal and speech extras need Python 3.14 or
-older for now: their engine, onnxruntime, isn't out for 3.15 yet.)
+On a Mac, with [Homebrew](https://brew.sh): one line brings Fabrica and every engine it uses.
+
+```sh
+brew install adriandrotar/tap/fabrica
+fabrica finder install    # optional: the tools in Finder's right-click menu
+```
+
+`brew upgrade` keeps it current. Word, Excel and PowerPoint to PDF also need LibreOffice
+(`brew install --cask libreoffice`).
+
+From source, on macOS or Linux, with Python 3.11 or newer. (On Linux, the background-removal and speech extras need
+Python 3.14 or older for now: their engine, onnxruntime, isn't out for 3.15 yet.)
 
 ```sh
 git clone https://github.com/adriandrotar/fabrica && cd fabrica
