@@ -80,3 +80,12 @@ def test_the_helper_compiles_and_draws_its_icon(tmp_path: Path) -> None:
     subprocess.run([str(binary), "icon", str(tmp_path / "icon.png")], check=True)
     assert (tmp_path / "icon.png").read_bytes()[:4] == b"\x89PNG"
     assert subprocess.run([str(binary), "ask", "not json"], capture_output=True).returncode == 64
+
+
+def test_actions_survive_a_homebrew_upgrade(tmp_path: Path) -> None:
+    versioned = tmp_path / "Cellar" / "fabrica" / "0.1.1" / "libexec" / "bin" / "python"
+    stable = tmp_path / "opt" / "fabrica" / "libexec" / "bin" / "python"
+    stable.parent.mkdir(parents=True)
+    stable.write_text("")
+    assert finder.stable_python(str(versioned)) == str(stable)
+    assert finder.stable_python("/Users/a/fabrica/.venv/bin/python") == "/Users/a/fabrica/.venv/bin/python"

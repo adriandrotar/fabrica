@@ -118,8 +118,20 @@ def make_icon(helper: Path, work: Path, icns: Path) -> None:
     subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(icns)], capture_output=True, check=True)
 
 
+def stable_python(executable: str) -> str:
+    """The Python that runs Fabrica, by a path that survives upgrades. Under Homebrew that's the formula's opt link,
+    not its versioned Cellar folder, which `brew upgrade` deletes (and every Quick Action with it)."""
+    parts = Path(executable).parts
+    if "Cellar" in parts and len(parts) > parts.index("Cellar") + 3:
+        at = parts.index("Cellar")
+        opt = Path(*parts[:at], "opt", parts[at + 1], *parts[at + 3:])
+        if opt.exists():
+            return str(opt)
+    return executable
+
+
 def script(action: Action) -> str:
-    python = shlex.quote(sys.executable)
+    python = shlex.quote(stable_python(sys.executable))
     return f'export PATH="{FINDER_PATH}"\nexec {python} -m fabrica finder run {action.key} "$@"\n'
 
 
