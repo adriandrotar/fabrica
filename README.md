@@ -4,9 +4,9 @@
 upscale, transcribe and more, from one command or from Finder's right-click menu. Nothing is uploaded, and nothing
 is ever overwritten.
 
-![Captions burned into a video, a noisy recording cleaned up, and a scan made searchable](docs/demo.gif)
+![A noisy recording cleaned up, a scan made searchable, and captions burned into a video](docs/demo.gif)
 
-*Real results: `fabrica subtitles --burn`, `fabrica voice` and `fabrica ocr`.*
+*Real results: `fabrica voice`, `fabrica ocr` and `fabrica subtitles --burn`.*
 
 ## Why
 
