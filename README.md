@@ -4,7 +4,7 @@
 upscale, transcribe and more, from one command or from Finder's right-click menu. Nothing is uploaded, and nothing
 is ever overwritten.
 
-![A noisy recording cleaned up, a small photo upscaled, a scan made searchable, and captions burned into a video](docs/demo.gif)
+![A noisy recording cleaned up, a small photo upscaled, a scan made searchable, and captions burned into a video](docs/fabrica-demo.gif)
 
 *Real results: `fabrica voice`, `upscale`, `ocr` and `subtitles --burn`. Alligator photo: NASA/Ben Smegelsky, public
 domain.*
