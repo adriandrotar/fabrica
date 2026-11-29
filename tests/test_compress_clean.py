@@ -1,3 +1,4 @@
+import io
 import subprocess
 import zipfile
 from pathlib import Path
@@ -114,13 +115,15 @@ def test_a_video_keeps_every_frame_but_not_where_it_was_filmed(tmp_path: Path,
                                                                capsys: pytest.CaptureFixture[str]) -> None:
     clip(tmp_path / "plain.mp4")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(tmp_path / "plain.mp4"), "-c", "copy", "-metadata",
-                    "location=+47.4979+019.0402/", "-metadata", "make=PhoneMaker", str(tmp_path / "trip.mp4")],
-                   check=True)
+                    "location=+47.4979+019.0402/", "-metadata", "com.apple.quicktime.make=PhoneMaker",
+                    "-movflags", "use_metadata_tags", str(tmp_path / "trip.mp4")], check=True)
     assert main(["clean", str(tmp_path / "trip.mp4")]) == 0
     tags = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json",
                            str(tmp_path / "trip-clean.mp4")], capture_output=True, text=True, check=True).stdout
     assert "47.4979" not in tags and "PhoneMaker" not in tags
     assert "trip.mp4: removed GPS location, camera or phone" in capsys.readouterr().out
+    assert main(["clean", str(tmp_path / "plain.mp4")]) == 0  # an ordinary video: nothing claimed
+    assert "plain.mp4: removed nothing that identifies anyone" in capsys.readouterr().out
 
 
 def test_documents_lose_their_author(tmp_path: Path) -> None:
@@ -140,3 +143,20 @@ def test_documents_lose_their_author(tmp_path: Path) -> None:
     with zipfile.ZipFile(tmp_path / "notes-clean.docx") as docx:
         assert b"Ada" not in docx.read("docProps/core.xml")
         assert docx.read("word/document.xml") == b"<w:document>Hello</w:document>"
+
+
+def test_harmless_metadata_isnt_reported_as_personal(tmp_path: Path) -> None:
+    exif = Image.Exif()
+    exif[0x0112], exif[0x011A] = 1, 72.0  # orientation and resolution: what every editor writes
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buffer, "PNG", exif=exif)
+    cleaned, found = clean_png(buffer.getvalue())
+    assert kinds_in(found) == [] and b"eXIf" not in cleaned
+    phone = Image.Exif()
+    phone[0x010F], phone[0x8825] = "PhoneMaker", {1: "N", 2: (47.0, 29.0, 52.0)}
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buffer, "WEBP", exif=phone)
+    cleaned, found = clean_webp(buffer.getvalue())
+    assert kinds_in(found) == ["GPS location", "camera or phone"] and b"PhoneMaker" not in cleaned
+    flags = cleaned[cleaned.find(b"VP8X") + 8] if b"VP8X" in cleaned else 0
+    assert not flags & 0x0C  # the header no longer claims EXIF or XMP inside
