@@ -30,8 +30,7 @@ MEDIA_TIMEOUT_S = 2 * 3600
 # What the hidden data is, as a person would say it, from the names engines and formats give it.
 KINDS = (
     ("GPS location", re.compile(r"gps|location|iso6709", re.I)),
-    ("camera or phone", re.compile(r"\bmake\b|\bmodel\b|lens|software|encoder|com\.apple\.quicktime\.(make|model)",
-                                   re.I)),
+    ("camera or phone", re.compile(r"\bmake\b|\bmodel\b|lens|serial|com\.apple\.quicktime\.(make|model)", re.I)),
     ("author", re.compile(r"author|artist|creator|copyright|lastmodifiedby|company|manager|owner", re.I)),
     ("dates", re.compile(r"date|creation_time|created|modified", re.I)),
     ("an attached video or second image", re.compile(r"^trailer:", re.I)),
@@ -89,9 +88,9 @@ def clean_jpeg(data: bytes) -> tuple[bytes, list[str]]:
             orientation = exif_orientation(body)
             found += exif_names(body)
         elif marker == 0xE1:
-            found.append("xmp: creator date location")  # XMP can hold any of these; it all goes
+            found += xmp_names(body)
         elif marker == 0xED:
-            found.append("iptc: author copyright location")
+            found += iptc_names(body)
         elif marker == 0xFE:
             found.append("comment")
         if keep:
@@ -110,15 +109,55 @@ def clean_jpeg(data: bytes) -> tuple[bytes, list[str]]:
     return bytes(out) + picture, found
 
 
+IFD0_TAGS = {0x010F: "make", 0x0110: "model", 0x013B: "artist", 0x8298: "copyright", 0x0132: "datetime",
+             0x8825: "gps"}
+EXIF_IFD_TAGS = {0x9003: "date original", 0x9004: "date digitized", 0xA433: "lens make", 0xA434: "lens model",
+                 0xA431: "camera serial", 0xA430: "camera owner"}
+
+
+def ifd_tags(tiff: bytes, offset: int, order: str) -> dict[int, int]:
+    """An image file directory's tags and their values (for pointers: the offset they point to)."""
+    if offset + 2 > len(tiff):
+        return {}
+    count = struct.unpack(order + "H", tiff[offset:offset + 2])[0]
+    tags = {}
+    for i in range(min(count, 512)):
+        entry = tiff[offset + 2 + i * 12: offset + 14 + i * 12]
+        if len(entry) == 12:
+            tags[struct.unpack(order + "H", entry[:2])[0]] = struct.unpack(order + "I", entry[8:12])[0]
+    return tags
+
+
 def exif_names(exif: bytes) -> list[str]:
-    """Rough names for what an EXIF block holds, from its tag numbers (enough to say what was removed)."""
-    tags = {0x010F: "make", 0x0110: "model", 0x0131: "software", 0x013B: "artist", 0x8298: "copyright",
-            0x0132: "datetime", 0x8825: "gps", 0x9003: "date original", 0xA434: "lens model"}
-    names = []
-    for tag, name in tags.items():
-        if struct.pack("<H", tag) in exif or struct.pack(">H", tag) in exif:
-            names.append(name)
+    """What an EXIF block really holds that says who, where or with what: its tags read, not guessed (orientation
+    and resolution, which every editor writes, aren't worth mentioning)."""
+    tiff = exif[6:] if exif.startswith(b"Exif") else exif
+    if len(tiff) < 8 or tiff[:2] not in (b"II", b"MM"):
+        return []
+    order = "<" if tiff[:2] == b"II" else ">"
+    first = ifd_tags(tiff, struct.unpack(order + "I", tiff[4:8])[0], order)
+    names = [name for tag, name in IFD0_TAGS.items() if tag in first]
+    if 0x8769 in first:  # the Exif sub-directory: capture dates, the lens, the camera's serial number
+        inner = ifd_tags(tiff, first[0x8769], order)
+        names += [name for tag, name in EXIF_IFD_TAGS.items() if tag in inner]
     return names
+
+
+XMP_SIGNS = ((b"GPS", "gps"), (b"dc:creator", "creator"), (b"tiff:Make", "make"), (b"tiff:Model", "model"),
+             (b"CreateDate", "date"), (b"DateCreated", "date"), (b"DateTimeOriginal", "date"),
+             (b"dc:rights", "copyright"), (b"photoshop:City", "location"), (b"Iptc4xmpCore:Location", "location"))
+
+
+def xmp_names(xmp: bytes) -> list[str]:
+    return [name for sign, name in XMP_SIGNS if sign in xmp]
+
+
+IPTC_SIGNS = ((b"\x1c\x02\x50", "author"), (b"\x1c\x02\x74", "copyright"), (b"\x1c\x02\x37", "date created"),
+              (b"\x1c\x02\x5a", "location"), (b"\x1c\x02\x5c", "location"), (b"\x1c\x02\x65", "location"))
+
+
+def iptc_names(iptc: bytes) -> list[str]:
+    return [name for sign, name in IPTC_SIGNS if sign in iptc]
 
 
 PNG_DROP = {b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"}
@@ -132,8 +171,14 @@ def clean_png(data: bytes) -> tuple[bytes, list[str]]:
         length, kind = struct.unpack(">I", data[i:i + 4])[0], data[i + 4:i + 8]
         chunk = data[i:i + 12 + length]
         if kind in PNG_DROP:
-            found.append({b"tIME": "date modified", b"eXIf": "exif gps make model"}.get(
-                kind, chunk[8:8 + min(length, 40)].split(b"\x00")[0].decode("latin-1").lower()))
+            body = chunk[8:8 + length]
+            if kind == b"tIME":
+                found.append("date modified")
+            elif kind == b"eXIf":
+                found += exif_names(body)
+            else:  # a text chunk: its keyword says what it is ("Author", "Creation Time", or XMP inside)
+                keyword = body.split(b"\x00")[0].decode("latin-1").lower()
+                found += xmp_names(body) if "xmp" in keyword else [keyword] if keyword != "software" else []
         else:
             out += chunk
         i += 12 + length
@@ -143,16 +188,17 @@ def clean_png(data: bytes) -> tuple[bytes, list[str]]:
 def clean_webp(data: bytes) -> tuple[bytes, list[str]]:
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise ToolError("not a readable WebP")
-    out, found, i = bytearray(), [], 12
+    out, found, removed, i = bytearray(), [], False, 12
     while i + 8 <= len(data):
         kind, size = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
         chunk = data[i:i + 8 + size + (size & 1)]
         if kind in (b"EXIF", b"XMP "):
-            found.append("exif gps make model date" if kind == b"EXIF" else "xmp: creator date")
+            removed = True
+            found += exif_names(chunk[8:8 + size]) if kind == b"EXIF" else xmp_names(chunk[8:8 + size])
         else:
             out += chunk
         i += 8 + size + (size & 1)
-    if found:  # the header flags say which extra chunks exist: they're gone now
+    if removed:  # the header flags say which extra chunks exist: they're gone now, whatever they held
         start = out.find(b"VP8X")
         if start != -1:
             out[start + 8] &= ~0x0C & 0xFF
