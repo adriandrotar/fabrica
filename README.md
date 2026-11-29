@@ -63,6 +63,8 @@ fabrica voice interview.m4a             interview-clear.m4a: background noise an
 fabrica finder install
 ```
 
+![Right-click a photo, Quick Actions, Upscale…, choose the size, and the bigger photo appears next to it](docs/fabrica-finder.gif)
+
 Adds **Convert…**, **Compress…**, **Remove Hidden Data**, **Upscale…**, **Make Searchable**, **Transcribe**,
 **Add Subtitles…** and **Clean Up Voice** to Finder's right-click menu, under Quick Actions. Each shows only
 for files it can handle, asks in a native dialog where there's a choice, and says how it went in a notification:
